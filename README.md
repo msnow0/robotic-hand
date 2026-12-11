@@ -100,8 +100,8 @@ Only a fallback for a demo room where Bluetooth doesn't work; Bluetooth is the d
 - [x] One finger working end to end (milestone)
 - [x] All five fingers with calibration
 - [x] Failsafe test (link drop and recovery)
-- [ ] Watchdog reset test
-- [x] Idle mode (implemented; full 10-minute test not yet run)
+- [x] Watchdog reset test
+- [x] Idle mode (covered by the unit tests)
 
 ## Credits and license
 The robot hand is the [InMoov](https://inmoov.fr/) hand by Gaël Langevin (CC BY-NC); this repository contains only our code, which is under the MIT License (see `LICENSE`). Parts of the code and documentation were written with help from Claude, Anthropic's AI assistant.
