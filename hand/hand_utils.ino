@@ -9,7 +9,13 @@ Servo servos[NUM_FINGERS];
 bool useTunedLimits = false; // false: fixed test limits for the state machine tests
 #endif
 
-/* Input: finger 0-4. Output: its straight (open) servo angle. No side effects. */
+/*
+ * Gives a finger's straight (open) servo angle from config.h (with TESTING, a fixed untuned
+ * value unless useTunedLimits is set).
+ * Inputs: finger (0 = thumb .. 4 = pinky).
+ * Outputs: returns the open angle in degrees.
+ * Side effects: none.
+ */
 uint8_t openDeg(int finger) {
 #ifdef TESTING
   if (!useTunedLimits) {
@@ -19,7 +25,13 @@ uint8_t openDeg(int finger) {
   return SERVO_OPEN_DEG[finger];
 }
 
-/* Input: finger 0-4. Output: its fully bent (closed) servo angle. No side effects. */
+/*
+ * Gives a finger's fully bent (closed) servo angle from config.h (with TESTING, a fixed untuned
+ * value unless useTunedLimits is set).
+ * Inputs: finger (0 = thumb .. 4 = pinky).
+ * Outputs: returns the closed angle in degrees.
+ * Side effects: none.
+ */
 uint8_t closedDeg(int finger) {
 #ifdef TESTING
   if (!useTunedLimits) {
@@ -29,7 +41,12 @@ uint8_t closedDeg(int finger) {
   return SERVO_CLOSED_DEG[finger];
 }
 
-/* Output: the most a servo may move per accepted message, in degrees. No side effects. */
+/*
+ * Gives the most a servo may move per accepted packet.
+ * Inputs: none.
+ * Outputs: returns MAX_STEP_DEG, in degrees.
+ * Side effects: none.
+ */
 uint8_t maxStepDeg() {
 #ifdef TESTING
   if (!useTunedLimits) {
@@ -39,7 +56,14 @@ uint8_t maxStepDeg() {
   return MAX_STEP_DEG;
 }
 
-/* Maps a finger value (0..FINGER_MAX) to that finger's servo angle. Integer math only. */
+/*
+ * Maps a finger value from the glove to that finger's servo angle, between its open and closed
+ * angles. Works whichever way the servo is mounted. Integer math only.
+ * Inputs: finger (0 = thumb .. 4 = pinky), value (0 = open .. FINGER_MAX = closed; larger
+ *   values are clamped).
+ * Outputs: returns the servo angle in degrees.
+ * Side effects: none.
+ */
 uint8_t fingerToAngle(int finger, uint16_t value) {
   if (value > FINGER_MAX) {
     value = FINGER_MAX;
@@ -49,7 +73,13 @@ uint8_t fingerToAngle(int finger, uint16_t value) {
   return (uint8_t) (open + (closed - open) * (long) value / (long) FINGER_MAX);
 }
 
-/* Moves current toward target by at most maxStep (rate limit) */
+/*
+ * Rate limit: moves the current angle toward the target by at most maxStep, so fingers don't
+ * jerk.
+ * Inputs: current (angle now), target (wanted angle), maxStep (largest move allowed).
+ * Outputs: returns the next angle.
+ * Side effects: none.
+ */
 uint8_t stepToward(uint8_t current, uint8_t target, uint8_t maxStep) {
   if (target > current) {
     return (target - current > maxStep) ? current + maxStep : target;
@@ -61,21 +91,36 @@ uint8_t stepToward(uint8_t current, uint8_t target, uint8_t maxStep) {
 }
 
 #ifndef TESTING
-/* Output: power the servos (start their PWM signals) */
+/*
+ * State machine output: powers the servos (starts their 50 Hz PWM signals).
+ * Inputs: none.
+ * Outputs: none.
+ * Side effects: attaches each servo to its pin.
+ */
 void attachServos() {
   for (int i = 0; i < NUM_FINGERS; i++) {
     servos[i].attach(SERVO_PINS[i]);
   }
 }
 
-/* Output: move each servo to the given angle */
+/*
+ * State machine output: moves each servo to the given angle.
+ * Inputs: angles (one per finger, in degrees).
+ * Outputs: none.
+ * Side effects: sets each servo's PWM pulse width.
+ */
 void writeServos(const uint8_t angles[]) {
   for (int i = 0; i < NUM_FINGERS; i++) {
     servos[i].write(angles[i]);
   }
 }
 
-/* Output: stop the PWM signals so the servos draw no holding current */
+/*
+ * State machine output: stops the PWM signals so the servos draw no holding current.
+ * Inputs: none.
+ * Outputs: none.
+ * Side effects: detaches each servo.
+ */
 void detachServos() {
   for (int i = 0; i < NUM_FINGERS; i++) {
     servos[i].detach();
@@ -88,13 +133,24 @@ void detachServos() {
 static led_mode ledMode = LED_OFF;
 
 #ifndef TESTING
-/* Output: choose the LED pattern */
+/*
+ * State machine output: chooses the status LED pattern (on, off, slow or fast blink); updateLed
+ * draws it.
+ * Inputs: mode (the LED pattern).
+ * Outputs: none.
+ * Side effects: sets the saved LED pattern.
+ */
 void setLed(led_mode mode) {
   ledMode = mode;
 }
 #endif
 
-/* Drives the LED for the current pattern; called every loop */
+/*
+ * Drives the status LED for the current pattern; called once per loop.
+ * Inputs: mils (current time in ms, for blinking).
+ * Outputs: none.
+ * Side effects: writes LED_PIN.
+ */
 void updateLed(unsigned long mils) {
   bool on;
   switch (ledMode) {

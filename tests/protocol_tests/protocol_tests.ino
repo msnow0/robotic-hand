@@ -4,6 +4,12 @@
 // Monitor (115200). Checks that sender and receiver agree on the format.
 #include <RobotHandShared.h>
 
+/*
+ * Checks one property; if it doesn't hold, prints which property and the inputs, then stops.
+ * Inputs: holds (the check), property (its description), a, b (the inputs, for the message).
+ * Outputs: none.
+ * Side effects: on failure, prints to Serial and halts.
+ */
 void propertyAssert(bool holds, const char* property, long a, long b) {
   if (!holds) {
     char buf[200];
@@ -13,6 +19,12 @@ void propertyAssert(bool holds, const char* property, long a, long b) {
   }
 }
 
+/*
+ * Builds a test pose message with a different value for each finger.
+ * Inputs: seq (sequence number), value (base finger value).
+ * Outputs: returns the message.
+ * Side effects: none.
+ */
 pose_msg sampleMsg(uint16_t seq, uint16_t value) {
   pose_msg m;
   m.seq = seq;
@@ -24,6 +36,12 @@ pose_msg sampleMsg(uint16_t seq, uint16_t value) {
   return m;
 }
 
+/*
+ * Compares two pose messages field by field.
+ * Inputs: a, b (the messages).
+ * Outputs: returns true if they are equal.
+ * Side effects: none.
+ */
 bool sameMsg(pose_msg a, pose_msg b) {
   for (int i = 0; i < NUM_FINGERS; i++) {
     if (a.finger[i] != b.finger[i]) {
@@ -34,10 +52,12 @@ bool sameMsg(pose_msg a, pose_msg b) {
 }
 
 /*
- * For many messages:
- * - decode(encode(m)) == m
- * - flipping any single bit of the encoded message makes decode reject it
- * - a wrong length is rejected
+ * Property test for pose messages, over many messages: decode(encode(m)) == m; flipping any
+ * single bit of the encoded message makes decode reject it; a wrong length or a finger value
+ * above FINGER_MAX is rejected.
+ * Inputs: none.
+ * Outputs: none.
+ * Side effects: prints a pass line, or halts in propertyAssert on a failure.
  */
 void testPoseMsg() {
   for (long seq = 0; seq <= 65535; seq += 4099) {
@@ -67,7 +87,12 @@ void testPoseMsg() {
   Serial.println("All pose message property tests passed!");
 }
 
-/* ACK messages: decode(encode(seq)) == seq; wrong length rejected */
+/*
+ * Property test for ACK messages: decode(encode(seq)) == seq; a wrong length is rejected.
+ * Inputs: none.
+ * Outputs: none.
+ * Side effects: prints a pass line, or halts in propertyAssert on a failure.
+ */
 void testAckMsg() {
   for (long seq = 0; seq <= 65535; seq += 257) {
     uint8_t buf[ACK_MSG_SIZE];
@@ -80,10 +105,12 @@ void testAckMsg() {
 }
 
 /*
- * seqNewer, across the wraparound:
- * - seqNewer(a, a) is false
- * - seqNewer(a + d, a) is true for d = 1..32767, including when a + d wraps past 65535
- * - seqNewer(a, b) and seqNewer(b, a) are never both true
+ * Property test for seqNewer: seqNewer(a, a) is false; seqNewer(a + d, a) is true for d = 1 to
+ * 32767, including when a + d wraps past 65535; seqNewer(a, b) and seqNewer(b, a) are never
+ * both true.
+ * Inputs: none.
+ * Outputs: none.
+ * Side effects: prints a pass line, or halts in propertyAssert on a failure.
  */
 void testSeqNewer() {
   for (long a = 0; a <= 65535; a += 1021) {
@@ -97,6 +124,12 @@ void testSeqNewer() {
   Serial.println("All seqNewer property tests passed!");
 }
 
+/*
+ * Runs all the protocol property tests once the Serial Monitor is open.
+ * Inputs: none.
+ * Outputs: none.
+ * Side effects: starts Serial at 115200 baud and prints the results.
+ */
 void setup() {
   Serial.begin(115200);
   while (!Serial);
@@ -106,4 +139,10 @@ void setup() {
   Serial.println("All protocol tests passed!");
 }
 
+/*
+ * Nothing to do: the tests run once in setup().
+ * Inputs: none.
+ * Outputs: none.
+ * Side effects: none.
+ */
 void loop() {}

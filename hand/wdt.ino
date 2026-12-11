@@ -4,7 +4,14 @@
 // The worst-case loop pass must stay well under the timeout: see the loop timing
 // test (I-4) in the final report.
 
-/* Configure the WDT peripheral; the first petWDT() starts it */
+/*
+ * Configures the watchdog for an about 5.6 s timeout that resets the board; the first petWDT()
+ * starts it.
+ * Inputs: none.
+ * Outputs: none.
+ * Side effects: writes the watchdog registers and keeps it running while a debugger is
+ *   attached.
+ */
 void enableWDT() {
   // Timeout = 16384 cycles (TOPS = 0b11) of PCLKB (24 MHz) / 8192 (CKS = 0b1000) = 5.59 s
   // RPES = 0b11 and RPSS = 0b11: 100% window, so the watchdog can be pet at any time
@@ -19,7 +26,12 @@ void enableWDT() {
   R_WDT->WDTRCR = (1 << R_WDT_WDTRCR_RSTIRQS_Pos);
 }
 
-/* pet the watchdog */
+/*
+ * Pets (refreshes) the watchdog; called once per loop.
+ * Inputs: none.
+ * Outputs: none.
+ * Side effects: restarts the watchdog countdown (the first call starts the watchdog).
+ */
 void petWDT() {
   R_WDT->WDTRR = 0x00;
   R_WDT->WDTRR = 0xFF;

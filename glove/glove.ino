@@ -10,6 +10,15 @@
 volatile bool tickFlag = false;
 volatile bool btnFlag = false;
 
+/*
+ * Runs once at power-on or reset. With TESTING defined it runs the unit tests instead of the
+ * glove. Otherwise it does the outputs of the start transition (start-1): sets up the
+ * peripherals and Bluetooth, then configures and starts the watchdog.
+ * Inputs: none.
+ * Outputs: none.
+ * Side effects: starts Serial at 115200 baud, configures the pins, ADC, sample timer, button
+ *   interrupt, Bluetooth and watchdog, and prints the calibration prompt.
+ */
 void setup() {
   Serial.begin(115200);
 
@@ -26,8 +35,12 @@ void setup() {
 }
 
 /*
- * Start-1 output: LED, button interrupt, ADC, the 20 ms sample timer (configured
- * but not running until 2-3) and Bluetooth (not advertising until 1-2).
+ * Start-1 output: sets up the LED, the button interrupt, the ADC, the 20 ms sample timer
+ * (configured but not running until 2-3) and Bluetooth (not advertising until 1-2).
+ * Inputs: none.
+ * Outputs: none.
+ * Side effects: sets pin modes and the ADC resolution, attaches buttonISR, configures GPT3 and
+ *   its interrupt, and starts BLE (initLink).
  */
 void initPeripherals() {
   pinMode(LED_PIN, OUTPUT);
@@ -42,6 +55,17 @@ void initPeripherals() {
   initLink();
 }
 
+/*
+ * One pass of the time-triggered loop: pets the watchdog, polls the link, takes and clears the
+ * interrupt flags with interrupts off, reads the flex sensors on a button press (unfiltered,
+ * for calibration) or a timer tick (filtered), then calls updateSM once with the gathered
+ * inputs.
+ * Inputs: none (reads tickFlag, btnFlag, the flex sensors and the link status).
+ * Outputs: none.
+ * Side effects: updates the saved state and readings, clears tickFlag and btnFlag, drives the
+ *   LED, and prints state changes, a once-a-second status line and each new worst-case loop
+ *   time to Serial.
+ */
 void loop() {
   static full_state fs = initState();
   static uint16_t flex[NUM_FINGERS] = {0};
@@ -132,9 +156,11 @@ void loop() {
 }
 
 /*
- * Instrumentation: after a button press in CALIBRATE, prints what the press did
- * (flat recorded, fist accepted, or fist rejected with each finger's change).
- * Inputs: state before and after updateSM, the readings used. Output: Serial only.
+ * Instrumentation: after a button press in CALIBRATE, prints what the press did (flat recorded,
+ * fist accepted, or fist rejected with each finger's change).
+ * Inputs: before and after (the state before and after updateSM), flex (the readings used).
+ * Outputs: none.
+ * Side effects: prints to Serial.
  */
 void printCalibrationStep(full_state before, full_state after, const uint16_t flex[]) {
   if (before.calStep == CAL_OPEN && after.calStep == CAL_CLOSED) {
@@ -163,8 +189,11 @@ void printCalibrationStep(full_state before, full_state after, const uint16_t fl
 }
 
 /*
- * Start transition (start-1): calibration always runs after power-on or a reset.
- * The peripheral and watchdog outputs of start-1 run in setup().
+ * Start transition (start-1): calibration always runs after power-on or a reset. The peripheral
+ * and watchdog outputs of start-1 run in setup().
+ * Inputs: none.
+ * Outputs: returns the initial state: CALIBRATE, with calDone false, seq 0 and calStep OPEN.
+ * Side effects: turns the status LED on (setLed).
  */
 full_state initState() {
   full_state ret = {};
@@ -177,8 +206,15 @@ full_state initState() {
 }
 
 /*
- * Takes the current state and state variables plus the inputs, and returns the
- * next state and state variables. Outputs are set before state variables.
+ * The glove state machine (report Section 5.1). Takes the current state and state variables
+ * plus the inputs, and returns the next state and state variables. Outputs are set before state
+ * variables.
+ * Inputs: currState (state and state variables), tickFlag (a 20 ms tick happened), flex (latest
+ *   readings), calBtn and wakeBtn (button pressed), linkUp (hand connected), ackFlag (an ACK
+ *   arrived), mils (current time in ms).
+ * Outputs: returns the next state and state variables.
+ * Side effects: the transition outputs: setLed, startAdvertising, enableTimerISR,
+ *   disableTimerISR, sendPacket and disconnect.
  */
 full_state updateSM(full_state currState, bool tickFlag, const uint16_t flex[], bool calBtn, bool wakeBtn,
                     bool linkUp, bool ackFlag, unsigned long mils) {

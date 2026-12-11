@@ -19,10 +19,23 @@ static uint16_t lastSeq = 0;
 static uint32_t received = 0, lost = 0, bad = 0, stale = 0;
 static uint32_t lastReport = 0;
 
+/*
+ * Clears the message counters.
+ * Inputs: none.
+ * Outputs: none.
+ * Side effects: zeroes received, lost, bad and stale.
+ */
 static void resetStats() {
   received = lost = bad = stale = 0;
 }
 
+/*
+ * Scans for bluetooth_glove, connects and subscribes to its test messages.
+ * Inputs: none.
+ * Outputs: returns true if connected and subscribed.
+ * Side effects: scans, connects and saves the glove and its characteristics; prints progress to
+ *   Serial.
+ */
 static bool connectToGlove() {
   BLE.scanForUuid(UUID_SERVICE_HAND);
   Serial.println("Scanning for bluetooth_glove...");
@@ -49,6 +62,12 @@ static bool connectToGlove() {
   return true;
 }
 
+/*
+ * Starts BLE; connecting happens in loop().
+ * Inputs: none.
+ * Outputs: none.
+ * Side effects: starts Serial at 115200 baud and BLE; halts if BLE fails.
+ */
 void setup() {
   Serial.begin(115200);
   unsigned long start = millis();
@@ -60,6 +79,15 @@ void setup() {
   BLE.setTimeout(1000); // ATT operation timeout window
 }
 
+/*
+ * Keeps the connection up, checks every message (CRC and sequence), counts lost ones from gaps
+ * in the sequence, echoes each sequence number back, and every 5 s prints the counts with
+ * PASS/FAIL. Sending 'r' resets the counters.
+ * Inputs: none (reads Serial and the link).
+ * Outputs: none.
+ * Side effects: reconnects when needed, writes the ACK characteristic, updates the counters and
+ *   prints to Serial.
+ */
 void loop() {
   if (!glove || !glove.connected()) {
     if (glove) Serial.println("Disconnected.");

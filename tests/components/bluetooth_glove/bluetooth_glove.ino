@@ -24,10 +24,23 @@ static uint16_t seq = 0;
 static uint32_t lastSend = 0, lastReport = 0;
 static uint32_t sent = 0, echoed = 0, rttSum = 0, rttMax = 0;
 
+/*
+ * Clears the round-trip counters.
+ * Inputs: none.
+ * Outputs: none.
+ * Side effects: zeroes sent, echoed, rttSum and rttMax.
+ */
 static void resetStats() {
   sent = echoed = rttSum = rttMax = 0;
 }
 
+/*
+ * Called by the BLE library when the hand echoes a sequence number: times the round trip if the
+ * message is recent enough to still be in the send history.
+ * Inputs: central (the hand), c (the ACK characteristic).
+ * Outputs: none.
+ * Side effects: updates echoed, rttSum and rttMax.
+ */
 static void onAck(BLEDevice central, BLECharacteristic c) {
   (void)central;
   uint16_t s;
@@ -40,6 +53,13 @@ static void onAck(BLEDevice central, BLECharacteristic c) {
   if (rtt > rttMax) rttMax = rtt;
 }
 
+/*
+ * Starts BLE with the same service and characteristics as the real glove and advertises.
+ * Inputs: none.
+ * Outputs: none.
+ * Side effects: starts Serial at 115200 baud and BLE, registers onAck and starts advertising;
+ *   halts if BLE fails.
+ */
 void setup() {
   Serial.begin(115200);
   unsigned long start = millis();
@@ -59,6 +79,14 @@ void setup() {
   Serial.println("Advertising. Waiting for bluetooth_hand...");
 }
 
+/*
+ * While the hand is connected, sends a numbered test message every 20 ms and every 5 s prints
+ * the average and maximum round trip with PASS/FAIL. Sending 'r' resets the counters.
+ * Inputs: none (reads Serial and the link).
+ * Outputs: none.
+ * Side effects: polls BLE, writes the POSE characteristic, updates the counters and send
+ *   history, and prints to Serial.
+ */
 void loop() {
   BLE.poll();
   if (Serial.available() && Serial.read() == 'r') {

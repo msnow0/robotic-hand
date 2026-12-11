@@ -14,12 +14,23 @@ static uint8_t ackBuf[ACK_MSG_SIZE];
 static uint8_t ackPos = 0;
 static uint8_t syncSeen = 0;              // sync bytes matched so far (0..2)
 
-/* Starts the serial port to the hand */
+/*
+ * Starts the serial port to the hand (backup wired link).
+ * Inputs: none.
+ * Outputs: none.
+ * Side effects: starts Serial1 at WIRED_BAUD.
+ */
 void initLink() {
   Serial1.begin(WIRED_BAUD);
 }
 
-/* Reads any bytes from the hand and decodes complete ACK messages; call once per loop */
+/*
+ * Reads any bytes from the hand and decodes complete ACK messages (each after the two sync
+ * bytes); called once per loop.
+ * Inputs: none.
+ * Outputs: none.
+ * Side effects: reads Serial1, updates the framing state and sets ackReceived on a valid ACK.
+ */
 void pollLink() {
   while (Serial1.available()) {
     uint8_t b = (uint8_t) Serial1.read();
@@ -43,12 +54,23 @@ void pollLink() {
   }
 }
 
-/* Input: the link is enabled (the hand's presence is checked by the ACK timeout) */
+/*
+ * State machine input (linkUp): the link is enabled. The hand's presence is checked by the ACK
+ * timeout instead.
+ * Inputs: none.
+ * Outputs: returns true while the link is enabled.
+ * Side effects: none.
+ */
 bool isLinkUp() {
   return linkEnabled;
 }
 
-/* Input (ackFlag): an ACK arrived since the last call */
+/*
+ * State machine input (ackFlag): whether an ACK arrived since the last call.
+ * Inputs: none.
+ * Outputs: returns true if an ACK arrived.
+ * Side effects: clears ackReceived.
+ */
 bool takeAck() {
   bool a = ackReceived;
   ackReceived = false;
@@ -56,17 +78,33 @@ bool takeAck() {
 }
 
 #ifndef TESTING
-/* Output: enable the link (the wired equivalent of advertising) */
+/*
+ * State machine output: enables the link (the wired equivalent of advertising).
+ * Inputs: none.
+ * Outputs: none.
+ * Side effects: sets linkEnabled.
+ */
 void startAdvertising() {
   linkEnabled = true;
 }
 
-/* Output: disable the link */
+/*
+ * State machine output: disables the link.
+ * Inputs: none.
+ * Outputs: none.
+ * Side effects: clears linkEnabled.
+ */
 void disconnect() {
   linkEnabled = false;
 }
 
-/* Output: send one pose packet {seq, bend[0..4], crc} to the hand, framed with the sync bytes */
+/*
+ * State machine output: sends one pose packet {seq, bend[0..4], crc} to the hand, framed with
+ * the two sync bytes.
+ * Inputs: seq (sequence number), bend (the five finger bends, 0 to FINGER_MAX).
+ * Outputs: none.
+ * Side effects: writes the sync bytes and the encoded packet to Serial1.
+ */
 void sendPacket(uint16_t seq, const uint16_t bend[]) {
   pose_msg msg;
   msg.seq = seq;

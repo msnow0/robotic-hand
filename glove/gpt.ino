@@ -6,8 +6,13 @@
 #define GPT_START(r_gpt) ((r_gpt)->GTCR_b.CST = 1)
 
 /*
- * Tells ICU to connect given MCU event (determined by IELS bits) to given CPU interrupt channel
- * and provided ISR
+ * Tells the ICU to connect the given MCU event (determined by the IELS bits) to the given CPU
+ * interrupt channel and ISR.
+ * Inputs: cpu_int_id (interrupt channel 0-31), IELS_bits (event number), isr (the ISR
+ *   function).
+ * Outputs: none.
+ * Side effects: writes the ICU event link register and sets the NVIC vector, priority (14) and
+ *   enable bit.
  */
 //                         value 0-31               event number            ISR function
 void configureMCUInterrupt(unsigned int cpu_int_id, unsigned int IELS_bits, void(* isr)()) {
@@ -18,8 +23,12 @@ void configureMCUInterrupt(unsigned int cpu_int_id, unsigned int IELS_bits, void
 }
 
 /*
- * Configures given GPT peripheral with given divisor (determined by TPCS bits)
- * Does NOT start the GPT count yet
+ * Configures the given GPT timer with the given clock divisor (determined by the TPCS bits).
+ * Does NOT start the count yet.
+ * Inputs: r_gpt (R_GPT2 or R_GPT3), TPCS_bits (3-bit divisor).
+ * Outputs: none.
+ * Side effects: powers on the GPT modules, stops the timer, makes it start and stop only from
+ *   software, and sets its divisor.
  */
 //                R_GPT2 or R_GPT3    3-bit value
 void configureGPT(R_GPT0_Type* r_gpt, unsigned int TPCS_bits) {
@@ -36,8 +45,11 @@ void configureGPT(R_GPT0_Type* r_gpt, unsigned int TPCS_bits) {
 }
 
 /*
- * Starts given GPT peripheral counting up to given number of ticks, from 0;
- * it interrupts on every overflow until stopped
+ * Starts the given GPT timer counting from 0 up to the given number of ticks; it interrupts on
+ * every overflow until stopped.
+ * Inputs: r_gpt (the timer), ticks (period in timer ticks).
+ * Outputs: none.
+ * Side effects: resets the count, sets the period and starts the timer.
  */
 void startGPTcount(R_GPT0_Type* r_gpt, unsigned int ticks) {
   GPT_OFF(r_gpt);
@@ -46,26 +58,48 @@ void startGPTcount(R_GPT0_Type* r_gpt, unsigned int ticks) {
   GPT_START(r_gpt);
 }
 
-/* Output: start sampling the flex sensors every SAMPLE_PERIOD_MS */
 #ifndef TESTING
+/*
+ * State machine output: starts sampling the flex sensors every SAMPLE_PERIOD_MS (starts GPT3,
+ * whose overflow runs sampleISR).
+ * Inputs: none.
+ * Outputs: none.
+ * Side effects: starts GPT3 counting.
+ */
 void enableTimerISR() {
   startGPTcount(R_GPT3, SAMPLE_TICKS);
 }
 
-/* Output: stop sampling */
+/*
+ * State machine output: stops sampling (stops GPT3).
+ * Inputs: none.
+ * Outputs: none.
+ * Side effects: stops GPT3, so no more ticks arrive.
+ */
 void disableTimerISR() {
   GPT_OFF(R_GPT3);
 }
 #endif
 
-/* ISR for GPT3 overflow: fires every SAMPLE_PERIOD_MS */
+/*
+ * ISR for the GPT3 overflow, every SAMPLE_PERIOD_MS. Only sets a flag; loop() does the work.
+ * Inputs: none.
+ * Outputs: none.
+ * Side effects: sets tickFlag, keeps GPT3 running and clears the interrupt.
+ */
 void sampleISR() {
   tickFlag = true;
   GPT_START(R_GPT3);
   clearIRQ(SAMPLE_INT);
 }
 
-/* ISR for the button (falling edge on BUTTON_PIN), with debounce */
+/*
+ * ISR for the button (falling edge on BUTTON_PIN). Only sets a flag; presses within DEBOUNCE_MS
+ * of the last one are ignored as contact bounce.
+ * Inputs: none.
+ * Outputs: none.
+ * Side effects: sets btnFlag and records the press time.
+ */
 void buttonISR() {
   static unsigned long lastPressMs = 0;
   unsigned long now = millis();

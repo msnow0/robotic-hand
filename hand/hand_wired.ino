@@ -19,18 +19,34 @@ static unsigned long lastMessageMs = 0;
 static bool wasUp = false;
 static bool firstPktPending = false;
 
-/* Starts the serial port to the glove */
+/*
+ * Starts the serial port to the glove (backup wired link).
+ * Inputs: none.
+ * Outputs: none.
+ * Side effects: starts Serial1 at WIRED_BAUD.
+ */
 void initLink() {
   Serial1.begin(WIRED_BAUD);
 }
 
-/* Input: a message arrived within WIRED_LINK_TIMEOUT_MS */
+/*
+ * State machine input (linkUp): a message arrived within WIRED_LINK_TIMEOUT_MS.
+ * Inputs: none.
+ * Outputs: returns true if the link is up.
+ * Side effects: none.
+ */
 bool isLinkUp() {
   return linkEnabled && gotMessage && millis() - lastMessageMs < WIRED_LINK_TIMEOUT_MS;
 }
 
-/* Reads bytes from the glove and keeps the newest complete message; call once per loop.
- * Does nothing (and discards input) until startListening(). */
+/*
+ * Reads bytes from the glove and keeps the newest complete message (each after the two sync
+ * bytes); called once per loop. Does nothing, and discards input, until startListening().
+ * Inputs: none.
+ * Outputs: none.
+ * Side effects: reads Serial1, updates the framing state, the newest message and the link
+ *   timing.
+ */
 void serviceLink() {
   while (Serial1.available()) {
     uint8_t b = (uint8_t) Serial1.read();
@@ -66,8 +82,11 @@ void serviceLink() {
 }
 
 /*
- * Input (pktReady): copies the newest message since the last call into buf.
+ * State machine input (pktReady): copies the newest message since the last call into buf.
  * firstPkt is true for the first message after the link comes up.
+ * Inputs: buf (where to copy the message), len and firstPkt (filled in).
+ * Outputs: returns true if a new message was copied.
+ * Side effects: writes buf, len and firstPkt; clears the pending message.
  */
 bool takePacket(uint8_t buf[], size_t* len, bool* firstPkt) {
   if (!pendingReady) {
@@ -82,12 +101,23 @@ bool takePacket(uint8_t buf[], size_t* len, bool* firstPkt) {
 }
 
 #ifndef TESTING
-/* Output: start accepting messages from the glove */
+/*
+ * State machine output: starts accepting messages from the glove.
+ * Inputs: none.
+ * Outputs: none.
+ * Side effects: sets linkEnabled.
+ */
 void startListening() {
   linkEnabled = true;
 }
 
-/* Output: tell the glove which message was accepted, framed with the sync bytes */
+/*
+ * State machine output: tells the glove which message was accepted, framed with the two sync
+ * bytes.
+ * Inputs: seq (sequence number of the accepted message).
+ * Outputs: none.
+ * Side effects: writes the sync bytes and the encoded ACK to Serial1, if the link is up.
+ */
 void sendAck(uint16_t seq) {
   if (!isLinkUp()) {
     return;

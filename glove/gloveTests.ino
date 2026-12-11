@@ -22,10 +22,24 @@ typedef struct {
 
 mock_outputs mockOut;
 
+/*
+ * Clears the recorded outputs before each test.
+ * Inputs: none.
+ * Outputs: none.
+ * Side effects: resets mockOut.
+ */
 void resetMocks() {
   mockOut = {false, false, false, false, false, 0, 0, -1};
 }
 
+/*
+ * Mock state machine outputs, used instead of the real ones when TESTING is defined. Each mock
+ * below takes the same inputs as the real function and records the call (and its arguments) in
+ * mockOut instead of touching hardware.
+ * Inputs: the same as the real output function.
+ * Outputs: none.
+ * Side effects: records the call in mockOut.
+ */
 void startAdvertising() { mockOut.startAdvertising = true; }
 void disconnect() { mockOut.disconnect = true; }
 void enableTimerISR() { mockOut.timerOn = true; }
@@ -58,7 +72,13 @@ void printOutputs(const char* label, mock_outputs o);
 bool testTransition(full_state start, full_state end, state_inputs inputs, mock_outputs expected,
                     bool verbos);
 
-/* Builds a full_state; flexMin, flexMax, bend and prevBend are the same for all five fingers */
+/*
+ * Builds a full_state for a test case; flexMin, flexMax, bend and prevBend are the same for all
+ * five fingers.
+ * Inputs: the state and each state variable.
+ * Outputs: returns the full_state.
+ * Side effects: none.
+ */
 full_state gs(fsm_state state, uint16_t flexMin, uint16_t flexMax, bool calDone, cal_step calStep,
               uint16_t bend, uint16_t prevBend, uint16_t seq, unsigned long lastAckMs,
               unsigned long lastMotionMs) {
@@ -78,12 +98,24 @@ full_state gs(fsm_state state, uint16_t flexMin, uint16_t flexMax, bool calDone,
   return s;
 }
 
-/* Builds expected outputs */
+/*
+ * Builds the expected outputs for a test case.
+ * Inputs: whether each output is expected, plus the expected packet seq and bend and LED
+ *   pattern.
+ * Outputs: returns the mock_outputs.
+ * Side effects: none.
+ */
 mock_outputs mo(bool startAdv, bool disconnect, bool timerOn, bool timerOff, bool sent, uint16_t sentSeq,
                 uint16_t sentBend, int led) {
   return {startAdv, disconnect, timerOn, timerOff, sent, sentSeq, sentBend, led};
 }
 
+/*
+ * Gives a printable name for a state, for failure messages.
+ * Inputs: s (the state).
+ * Outputs: returns the name.
+ * Side effects: none.
+ */
 const char* s2str(fsm_state s) {
   switch (s) {
     case s_CALIBRATE:
@@ -99,6 +131,12 @@ const char* s2str(fsm_state s) {
   }
 }
 
+/*
+ * Compares two states and every state variable.
+ * Inputs: a, b (the states).
+ * Outputs: returns true if they are equal.
+ * Side effects: none.
+ */
 bool sameState(full_state a, full_state b) {
   for (int i = 0; i < NUM_FINGERS; i++) {
     if (a.flexMin[i] != b.flexMin[i] || a.flexMax[i] != b.flexMax[i] || a.bend[i] != b.bend[i] ||
@@ -110,12 +148,24 @@ bool sameState(full_state a, full_state b) {
          a.lastAckMs == b.lastAckMs && a.lastMotionMs == b.lastMotionMs && a.state == b.state;
 }
 
+/*
+ * Compares two sets of recorded outputs.
+ * Inputs: a, b (the outputs).
+ * Outputs: returns true if they are equal.
+ * Side effects: none.
+ */
 bool sameOutputs(mock_outputs a, mock_outputs b) {
   return a.startAdvertising == b.startAdvertising && a.disconnect == b.disconnect &&
          a.timerOn == b.timerOn && a.timerOff == b.timerOff && a.sent == b.sent &&
          (!a.sent || (a.sentSeq == b.sentSeq && a.sentBend == b.sentBend)) && a.led == b.led;
 }
 
+/*
+ * Prints a state and its state variables, for failure messages.
+ * Inputs: label (text to print first), s (the state).
+ * Outputs: none.
+ * Side effects: prints to Serial.
+ */
 void printState(const char* label, full_state s) {
   char buf[200];
   sprintf(buf, "%s %s | flexMin %u flexMax %u calDone %d calStep %d bend %u prevBend %u seq %u lastAck %lu lastMotion %lu",
@@ -124,6 +174,12 @@ void printState(const char* label, full_state s) {
   Serial.println(buf);
 }
 
+/*
+ * Prints a set of recorded outputs, for failure messages.
+ * Inputs: label (text to print first), o (the outputs).
+ * Outputs: none.
+ * Side effects: prints to Serial.
+ */
 void printOutputs(const char* label, mock_outputs o) {
   char buf[200];
   sprintf(buf, "%s adv %d disconnect %d timerOn %d timerOff %d sent %d (seq %u bend %u) led %d",
@@ -133,8 +189,12 @@ void printOutputs(const char* label, mock_outputs o) {
 }
 
 /*
- * Given a start state, inputs, expected end state and expected outputs, runs
- * updateSM once and checks the end state, every state variable and the outputs.
+ * Given a start state, inputs, expected end state and expected outputs, runs updateSM once and
+ * checks the end state, every state variable and the outputs.
+ * Inputs: start, end (start and expected end state), inputs (the test inputs), expected
+ *   (expected outputs), verbos (print details if the test fails).
+ * Outputs: returns true if the test passed.
+ * Side effects: resets mockOut; prints details on failure.
  */
 bool testTransition(full_state start, full_state end, state_inputs inputs, mock_outputs expected,
                     bool verbos) {
@@ -276,7 +336,13 @@ const mock_outputs testOutputs[] = {
 
 const int numTests = sizeof(testInputs) / sizeof(testInputs[0]);
 
-/* Start transition (initState) */
+/*
+ * Tests the start transition: initState returns CALIBRATE with its initial state variables and
+ * turns the LED on.
+ * Inputs: none.
+ * Outputs: returns true if the test passed.
+ * Side effects: resets mockOut and prints the result.
+ */
 bool testStartTransition() {
   resetMocks();
   full_state s = initState();
@@ -288,6 +354,12 @@ bool testStartTransition() {
 
 /* ---------- property-based tests of the helpers ---------- */
 
+/*
+ * Checks one property; if it doesn't hold, prints which property and the inputs, then stops.
+ * Inputs: holds (the check), property (its description), a, b (the inputs, for the message).
+ * Outputs: none.
+ * Side effects: on failure, prints to Serial and halts.
+ */
 void propertyAssert(bool holds, const char* property, long a, long b) {
   if (!holds) {
     char buf[200];
@@ -298,10 +370,12 @@ void propertyAssert(bool holds, const char* property, long a, long b) {
 }
 
 /*
- * normalize, for both wiring directions and every reading in steps of 37:
- * - result is always in 0..FINGER_MAX
- * - flexMin -> 0 and flexMax -> FINGER_MAX
- * - moving the reading toward flexMax never lowers the result (monotonic)
+ * Property test for normalize, for both wiring directions and every reading in steps of 37: the
+ * result is always in 0..FINGER_MAX; flexMin gives 0 and flexMax gives FINGER_MAX; moving the
+ * reading toward flexMax never lowers the result (monotonic).
+ * Inputs: none.
+ * Outputs: none.
+ * Side effects: prints a pass line, or halts in propertyAssert on a failure.
  */
 void testNormalize() {
   const uint16_t ends[2][2] = {{FLAT, FIST}, {FIST, FLAT}};
@@ -323,9 +397,11 @@ void testNormalize() {
 }
 
 /*
- * moved and smoothReading:
- * - moved(a, a) is false; moved(a, b) == moved(b, a)
- * - smoothReading never overshoots the new reading and never moves away from it
+ * Property test for moved and smoothReading: moved(a, a) is false and moved(a, b) equals
+ * moved(b, a); smoothReading never overshoots the new reading and never moves away from it.
+ * Inputs: none.
+ * Outputs: none.
+ * Side effects: prints a pass line, or halts in propertyAssert on a failure.
  */
 void testMovementAndSmoothing() {
   for (long x = 0; x <= FINGER_MAX; x += 25) {
@@ -351,7 +427,10 @@ void testMovementAndSmoothing() {
 #endif // TESTING
 
 /*
- * Runs through all the test cases defined above
+ * Runs the start test, every transition test and the property tests.
+ * Inputs: none.
+ * Outputs: returns true if every transition test passed.
+ * Side effects: prints the results to Serial.
  */
 bool testAll() {
 #ifndef TESTING

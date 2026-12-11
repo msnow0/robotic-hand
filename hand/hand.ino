@@ -6,6 +6,15 @@
 // Serial Monitor (115200) prints each state change and new worst-case loop times.
 #include "hand.h"
 
+/*
+ * Runs once at power-on or reset. With TESTING defined it runs the unit tests instead of the
+ * hand. Otherwise it sets up the LED pin and Bluetooth, then configures and starts the
+ * watchdog. The start transition itself (initState) runs on the first loop() pass.
+ * Inputs: none.
+ * Outputs: none.
+ * Side effects: starts Serial at 115200 baud, sets the LED pin, starts BLE (initLink) and the
+ *   watchdog.
+ */
 void setup() {
   Serial.begin(115200);
 
@@ -22,6 +31,15 @@ void setup() {
   petWDT(); // first pet starts the watchdog
 }
 
+/*
+ * One pass of the time-triggered loop: pets the watchdog, keeps the link up, takes the newest
+ * packet and checks it (pktOk: right length, CRC matches, finger values in range), then calls
+ * updateSM once with the gathered inputs.
+ * Inputs: none (reads the link and its packets).
+ * Outputs: none.
+ * Side effects: updates the saved state, drives the LED, and prints state changes, a once-a-
+ *   second status line and each new worst-case loop time to Serial.
+ */
 void loop() {
   static full_state fs = initState(millis());
   static unsigned long maxLoopMs = 0;
@@ -89,7 +107,11 @@ void loop() {
 }
 
 /*
- * Start transition (start-1): power the servos and move them to NEUTRAL (open).
+ * Start transition (start-1): powers the servos and moves them to NEUTRAL (every finger open).
+ * Inputs: mils (current time in ms).
+ * Outputs: returns the initial state: INIT, with the open pose, servos attached and initMs =
+ *   mils.
+ * Side effects: attaches and writes the servos and turns the status LED on.
  */
 full_state initState(unsigned long mils) {
   full_state ret = {};
@@ -110,9 +132,12 @@ full_state initState(unsigned long mils) {
 }
 
 /*
- * Accepts a valid packet: steps each finger toward fingerToAngle (at most
- * MAX_STEP_DEG), writes the servos, and ACKs at most every ACK_PERIOD_MS.
- * Used by transitions 2-3, 3-3a and 4-3.
+ * Accepts a valid packet: steps each finger toward fingerToAngle (at most MAX_STEP_DEG), writes
+ * the servos, and ACKs at most every ACK_PERIOD_MS. Used by transitions 2-3, 3-3a and 4-3.
+ * Inputs: currState (state variables), pkt (the decoded packet), mils (current time in ms).
+ * Outputs: returns the state variables with the new pose, lastSeq and lastPktMs (and lastAckMs
+ *   if it ACKed).
+ * Side effects: writes the servos (writeServos) and may send an ACK (sendAck).
  */
 full_state acceptPkt(full_state currState, pose_msg pkt, unsigned long mils) {
   full_state ret = currState;
@@ -139,8 +164,15 @@ full_state acceptPkt(full_state currState, pose_msg pkt, unsigned long mils) {
 }
 
 /*
- * Takes the current state and state variables plus the inputs, and returns the
- * next state and state variables. Outputs are set before state variables.
+ * The hand state machine (report Section 5.2). Takes the current state and state variables plus
+ * the inputs, and returns the next state and state variables. Outputs are set before state
+ * variables.
+ * Inputs: currState (state and state variables), pktReady (a packet arrived), pktOk (it decoded
+ *   and passed its checks), firstPkt (first packet since connecting), pkt (the decoded packet),
+ *   linkUp (glove connected), mils (current time in ms).
+ * Outputs: returns the next state and state variables.
+ * Side effects: the transition outputs: setLed, startListening, attachServos, writeServos,
+ *   detachServos and sendAck.
  */
 full_state updateSM(full_state currState, bool pktReady, bool pktOk, bool firstPkt, pose_msg pkt,
                     bool linkUp, unsigned long mils) {

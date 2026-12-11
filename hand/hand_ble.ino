@@ -17,7 +17,11 @@ static BLECharacteristic poseCharacteristic;
 static BLECharacteristic ackCharacteristic;
 
 /*
- * Starts BLE. If it fails, resets the WiFi/BLE chip and the board.
+ * Starts BLE. If it fails, resets the WiFi/BLE chip and the board. Scanning starts only after
+ * startListening().
+ * Inputs: none.
+ * Outputs: none.
+ * Side effects: starts BLE; resets the board if BLE fails.
  */
 void initLink() {
   if (!BLE.begin()) {
@@ -32,8 +36,12 @@ void initLink() {
 }
 
 /*
- * Connects to a glove found by the scan and subscribes to its POSE messages.
- * One attempt per call; on failure the next loop pass scans again.
+ * Connects to a glove found by the scan and subscribes to its POSE messages. One attempt per
+ * call; on failure the next loop pass scans again.
+ * Inputs: peripheral (the device found by the scan).
+ * Outputs: returns true if connected and subscribed.
+ * Side effects: connects to the glove and saves it and its POSE and ACK characteristics;
+ *   disconnects on failure.
  */
 bool connectToGlove(BLEDevice peripheral) {
   if (!peripheral.connect() || !peripheral.discoverAttributes()) {
@@ -52,7 +60,14 @@ bool connectToGlove(BLEDevice peripheral) {
   return true;
 }
 
-/* Keeps the link to the glove up; call once per loop. Does nothing until startListening(). */
+/*
+ * Keeps the link to the glove up; called once per loop. Does nothing until startListening().
+ * Scans for the glove, connects, and scans again whenever the link drops.
+ * Inputs: none.
+ * Outputs: none.
+ * Side effects: runs BLE.poll(), starts and stops scanning, connects, updates the link flags
+ *   and prints link changes to Serial.
+ */
 void serviceLink() {
   BLE.poll();
   if (!linkEnabled) {
@@ -83,14 +98,22 @@ void serviceLink() {
   }
 }
 
-/* Input: connected to the glove */
+/*
+ * State machine input (linkUp): connected to the glove.
+ * Inputs: none.
+ * Outputs: returns true if the link is up.
+ * Side effects: none.
+ */
 bool isLinkUp() {
   return connected && glove.connected();
 }
 
 /*
- * Input (pktReady): copies the newest pose packet since the last call into buf.
+ * State machine input (pktReady): copies the newest pose packet since the last call into buf.
  * firstPkt is true for the first packet after each (re)connect.
+ * Inputs: buf (where to copy the packet), len and firstPkt (filled in).
+ * Outputs: returns true if a new packet was copied.
+ * Side effects: writes buf, len and firstPkt; clears the first-packet flag.
  */
 bool takePacket(uint8_t buf[], size_t* len, bool* firstPkt) {
   if (!isLinkUp() || !poseCharacteristic.valueUpdated()) {
@@ -106,12 +129,22 @@ bool takePacket(uint8_t buf[], size_t* len, bool* firstPkt) {
 }
 
 #ifndef TESTING
-/* Output: start scanning for and connecting to the glove */
+/*
+ * State machine output: starts scanning for and connecting to the glove.
+ * Inputs: none.
+ * Outputs: none.
+ * Side effects: sets linkEnabled, so serviceLink starts scanning.
+ */
 void startListening() {
   linkEnabled = true;
 }
 
-/* Output: tell the glove which packet was accepted (write without response) */
+/*
+ * State machine output: tells the glove which packet was accepted (BLE write without response).
+ * Inputs: seq (sequence number of the accepted packet).
+ * Outputs: none.
+ * Side effects: encodes the ACK and writes the glove's ACK characteristic, if connected.
+ */
 void sendAck(uint16_t seq) {
   if (!isLinkUp()) {
     return;

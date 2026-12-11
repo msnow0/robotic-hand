@@ -37,6 +37,12 @@ int   bentCount = 0;
 bool  streaming = true;
 unsigned long lastPrint = 0;
 
+/*
+ * Sets the ADC resolution and prints the commands.
+ * Inputs: none.
+ * Outputs: none.
+ * Side effects: starts Serial at 115200 baud and prints to Serial.
+ */
 void setup() {
   Serial.begin(115200);
   unsigned long start = millis();
@@ -45,6 +51,12 @@ void setup() {
   printHelp();
 }
 
+/*
+ * Handles any typed command and, while streaming, prints live readings every STREAM_MS.
+ * Inputs: none (reads Serial and the sensors).
+ * Outputs: none.
+ * Side effects: prints to Serial.
+ */
 void loop() {
   if (Serial.available()) {
     handleCommand(Serial.read());
@@ -57,6 +69,13 @@ void loop() {
 
 // ---------- commands ----------
 
+/*
+ * Runs one typed command: s toggles the live stream, f and b record a flat or bent trial, r
+ * prints the report, c clears the trials and h prints help.
+ * Inputs: c (the typed character).
+ * Outputs: none.
+ * Side effects: may record or clear trials and prints to Serial.
+ */
 void handleCommand(char c) {
   switch (c) {
     case 's':
@@ -87,7 +106,13 @@ void handleCommand(char c) {
 
 // ---------- measurement ----------
 
-// Average SAMPLES_PER_TRIAL readings for every sensor and store them as one trial.
+/*
+ * Averages SAMPLES_PER_TRIAL readings for every sensor and stores them as one trial.
+ * Inputs: vals (the trial table for flat or bent), count (trials recorded so far), label (name
+ *   to print).
+ * Outputs: none.
+ * Side effects: reads the sensors, writes vals, increments count and prints the trial.
+ */
 void recordTrial(float vals[][TRIALS], int &count, const char* label) {
   if (count >= TRIALS) {
     Serial.print(label);
@@ -124,7 +149,13 @@ void recordTrial(float vals[][TRIALS], int &count, const char* label) {
 
 // ---------- output ----------
 
-// "name:value" pairs separated by tabs, which the Serial Plotter draws as named lines.
+/*
+ * Prints one reading per sensor as "name:value" pairs, which the Serial Plotter draws as named
+ * lines.
+ * Inputs: none.
+ * Outputs: none.
+ * Side effects: reads the sensors and prints to Serial.
+ */
 void printLive() {
   for (int i = 0; i < NUM_SENSORS; i++) {
     Serial.print(NAMES[i]);
@@ -134,6 +165,12 @@ void printLive() {
   }
 }
 
+/*
+ * Computes the mean, minimum and maximum of a set of trials.
+ * Inputs: v (the trial values), n (how many).
+ * Outputs: none (results returned in mean, lo and hi).
+ * Side effects: writes mean, lo and hi.
+ */
 void stats(const float* v, int n, float &mean, float &lo, float &hi) {
   mean = 0;
   lo = v[0];
@@ -146,9 +183,14 @@ void stats(const float* v, int n, float &mean, float &lo, float &hi) {
   mean /= n;
 }
 
-// Per sensor: flat and bent mean and range, the separation between them, and
-// repeatability = largest trial-to-trial range as a % of the separation.
-// PASS if flat and bent differ by at least MIN_SEPARATION and repeatability is within tolerance.
+/*
+ * Per sensor: flat and bent mean and range, the separation between them, and repeatability (the
+ * largest trial-to-trial range as a % of the separation). PASS if flat and bent differ by at
+ * least MIN_SEPARATION and repeatability is within tolerance.
+ * Inputs: none (uses the recorded trials).
+ * Outputs: none.
+ * Side effects: prints the report to Serial.
+ */
 void printReport() {
   if (flatCount == 0 || bentCount == 0) {
     Serial.println("Need at least one flat ('f') and one bent ('b') trial.");
@@ -185,6 +227,12 @@ void printReport() {
   Serial.println();
 }
 
+/*
+ * Prints the list of commands.
+ * Inputs: none.
+ * Outputs: none.
+ * Side effects: prints to Serial.
+ */
 void printHelp() {
   Serial.println();
   Serial.println("Flex sensor test");

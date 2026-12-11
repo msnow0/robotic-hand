@@ -22,10 +22,24 @@ typedef struct {
 
 mock_outputs mockOut;
 
+/*
+ * Clears the recorded outputs before each test.
+ * Inputs: none.
+ * Outputs: none.
+ * Side effects: resets mockOut.
+ */
 void resetMocks() {
   mockOut = {false, false, false, 0, false, false, 0, -1};
 }
 
+/*
+ * Mock state machine outputs, used instead of the real ones when TESTING is defined. Each mock
+ * below takes the same inputs as the real function and records the call (and its arguments) in
+ * mockOut instead of touching hardware.
+ * Inputs: the same as the real output function.
+ * Outputs: none.
+ * Side effects: records the call in mockOut.
+ */
 void startListening() { mockOut.startListening = true; }
 void attachServos() { mockOut.attach = true; }
 void writeServos(const uint8_t angles[]) {
@@ -60,7 +74,12 @@ void printOutputs(const char* label, mock_outputs o);
 bool testTransition(full_state start, full_state end, state_inputs inputs, mock_outputs expected,
                     bool verbos);
 
-/* Builds a full_state; pose is the same angle for all five fingers */
+/*
+ * Builds a full_state for a test case; the pose is the same angle for all five fingers.
+ * Inputs: the state and each state variable.
+ * Outputs: returns the full_state.
+ * Side effects: none.
+ */
 full_state hs(fsm_state state, unsigned long initMs, unsigned long lastPktMs, unsigned long lastAckMs,
               unsigned long lastStepMs, uint16_t lastSeq, bool attached, uint8_t pose) {
   full_state s = {};
@@ -77,12 +96,23 @@ full_state hs(fsm_state state, unsigned long initMs, unsigned long lastPktMs, un
   return s;
 }
 
-/* Builds expected outputs */
+/*
+ * Builds the expected outputs for a test case.
+ * Inputs: whether each output is expected, plus the expected angle, ACK seq and LED pattern.
+ * Outputs: returns the mock_outputs.
+ * Side effects: none.
+ */
 mock_outputs mo(bool startListening, bool attach, bool wrote, uint8_t angle, bool detach, bool acked,
                 uint16_t ackSeq, int led) {
   return {startListening, attach, wrote, angle, detach, acked, ackSeq, led};
 }
 
+/*
+ * Gives a printable name for a state, for failure messages.
+ * Inputs: s (the state).
+ * Outputs: returns the name.
+ * Side effects: none.
+ */
 const char* s2str(fsm_state s) {
   switch (s) {
     case s_INIT:
@@ -100,6 +130,12 @@ const char* s2str(fsm_state s) {
   }
 }
 
+/*
+ * Compares two states and every state variable.
+ * Inputs: a, b (the states).
+ * Outputs: returns true if they are equal.
+ * Side effects: none.
+ */
 bool sameState(full_state a, full_state b) {
   for (int i = 0; i < NUM_FINGERS; i++) {
     if (a.pose[i] != b.pose[i]) {
@@ -111,12 +147,24 @@ bool sameState(full_state a, full_state b) {
          a.state == b.state;
 }
 
+/*
+ * Compares two sets of recorded outputs.
+ * Inputs: a, b (the outputs).
+ * Outputs: returns true if they are equal.
+ * Side effects: none.
+ */
 bool sameOutputs(mock_outputs a, mock_outputs b) {
   return a.startListening == b.startListening && a.attach == b.attach && a.wrote == b.wrote &&
          (!a.wrote || a.angle == b.angle) && a.detach == b.detach && a.acked == b.acked &&
          (!a.acked || a.ackSeq == b.ackSeq) && a.led == b.led;
 }
 
+/*
+ * Prints a state and its state variables, for failure messages.
+ * Inputs: label (text to print first), s (the state).
+ * Outputs: none.
+ * Side effects: prints to Serial.
+ */
 void printState(const char* label, full_state s) {
   char buf[200];
   sprintf(buf, "%s %s | init %lu lastPkt %lu lastAck %lu lastStep %lu lastSeq %u attached %d pose %u",
@@ -125,6 +173,12 @@ void printState(const char* label, full_state s) {
   Serial.println(buf);
 }
 
+/*
+ * Prints a set of recorded outputs, for failure messages.
+ * Inputs: label (text to print first), o (the outputs).
+ * Outputs: none.
+ * Side effects: prints to Serial.
+ */
 void printOutputs(const char* label, mock_outputs o) {
   char buf[200];
   sprintf(buf, "%s startListening %d attach %d wrote %d (angle %u) detach %d acked %d (seq %u) led %d",
@@ -133,8 +187,12 @@ void printOutputs(const char* label, mock_outputs o) {
 }
 
 /*
- * Given a start state, inputs, expected end state and expected outputs, runs
- * updateSM once and checks the end state, every state variable and the outputs.
+ * Given a start state, inputs, expected end state and expected outputs, runs updateSM once and
+ * checks the end state, every state variable and the outputs.
+ * Inputs: start, end (start and expected end state), inputs (the test inputs), expected
+ *   (expected outputs), verbos (print details if the test fails).
+ * Outputs: returns true if the test passed.
+ * Side effects: resets mockOut; prints details on failure.
  */
 bool testTransition(full_state start, full_state end, state_inputs inputs, mock_outputs expected,
                     bool verbos) {
@@ -285,7 +343,13 @@ const mock_outputs testOutputs[] = {
 
 const int numTests = sizeof(testInputs) / sizeof(testInputs[0]);
 
-/* Start transition (initState) */
+/*
+ * Tests the start transition: initState returns INIT with the servos attached at the open pose,
+ * and turns the LED on.
+ * Inputs: none.
+ * Outputs: returns true if the test passed.
+ * Side effects: resets mockOut and prints the result.
+ */
 bool testStartTransition() {
   resetMocks();
   full_state s = initState(T);
@@ -297,6 +361,12 @@ bool testStartTransition() {
 
 /* ---------- property-based tests of the helpers ---------- */
 
+/*
+ * Checks one property; if it doesn't hold, prints which property and the inputs, then stops.
+ * Inputs: holds (the check), property (its description), a, b (the inputs, for the message).
+ * Outputs: none.
+ * Side effects: on failure, prints to Serial and halts.
+ */
 void propertyAssert(bool holds, const char* property, long a, long b) {
   if (!holds) {
     char buf[200];
@@ -307,10 +377,13 @@ void propertyAssert(bool holds, const char* property, long a, long b) {
 }
 
 /*
- * fingerToAngle, for every finger and every value:
- * - 0 gives the open angle and FINGER_MAX the closed angle
- * - the angle always lies between open and closed (never past a mechanical limit)
- * - a larger value never moves the angle back toward open (monotonic)
+ * Property test for fingerToAngle, for every finger and every value: 0 gives the open angle and
+ * FINGER_MAX the closed angle; the angle always lies between open and closed (never past a
+ * mechanical limit); a larger value never moves the angle back toward open (monotonic).
+ * Inputs: none.
+ * Outputs: none.
+ * Side effects: uses the tuned angles from config.h while it runs; prints a pass line, or halts
+ *   in propertyAssert on a failure.
  */
 void testFingerToAngle() {
   useTunedLimits = true; // check the real tuned angles from config.h
@@ -334,10 +407,12 @@ void testFingerToAngle() {
 }
 
 /*
- * stepToward, for every current and target angle:
- * - moves at most maxStep
- * - never overshoots the target and never moves away from it
- * - reaches the target exactly when it is within maxStep
+ * Property test for stepToward, for every current and target angle: it moves at most maxStep,
+ * never overshoots the target or moves away from it, and reaches the target exactly when it is
+ * within maxStep.
+ * Inputs: none.
+ * Outputs: none.
+ * Side effects: prints a pass line, or halts in propertyAssert on a failure.
  */
 void testStepToward() {
   for (long cur = 0; cur <= 180; cur++) {
@@ -357,7 +432,10 @@ void testStepToward() {
 #endif // TESTING
 
 /*
- * Runs through all the test cases defined above
+ * Runs the start test, every transition test and the property tests.
+ * Inputs: none.
+ * Outputs: returns true if every transition test passed.
+ * Side effects: prints the results to Serial.
  */
 bool testAll() {
 #ifndef TESTING

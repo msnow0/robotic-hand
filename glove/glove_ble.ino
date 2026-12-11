@@ -12,7 +12,13 @@ BLECharacteristic ackCharacteristic(UUID_CHARACTERISTIC_ACK, BLEWrite | BLEWrite
 /* Set by onAckWritten (runs inside BLE.poll(), not an ISR), cleared by takeAck */
 static bool ackReceived = false;
 
-/* Called by the BLE library when the hand writes the ACK characteristic */
+/*
+ * Called by the BLE library (inside BLE.poll(), not an ISR) when the hand writes the ACK
+ * characteristic.
+ * Inputs: central (the hand), characteristic (the ACK characteristic).
+ * Outputs: none.
+ * Side effects: sets ackReceived if the ACK decodes.
+ */
 void onAckWritten(BLEDevice central, BLECharacteristic characteristic) {
   uint16_t seq;
   if (decodeAckMsg(characteristic.value(), characteristic.valueLength(), &seq)) {
@@ -21,8 +27,13 @@ void onAckWritten(BLEDevice central, BLECharacteristic characteristic) {
 }
 
 /*
- * Starts BLE and sets up the service. Does not advertise yet (the state machine
- * decides when). If BLE fails to start, resets the WiFi/BLE chip and the board.
+ * Starts BLE and sets up the service with the POSE and ACK characteristics. Does not advertise
+ * yet (the state machine decides when). If BLE fails to start, resets the WiFi/BLE chip and the
+ * board.
+ * Inputs: none.
+ * Outputs: none.
+ * Side effects: starts BLE, adds the service and registers onAckWritten; resets the board if
+ *   BLE fails.
  */
 void initLink() {
   if (!BLE.begin()) {
@@ -43,17 +54,32 @@ void initLink() {
   ackCharacteristic.setEventHandler(BLEWritten, onAckWritten);
 }
 
-/* Processes Bluetooth events (ACK writes arrive here); call once per loop */
+/*
+ * Processes Bluetooth events, which is where ACK writes arrive; called once per loop.
+ * Inputs: none.
+ * Outputs: none.
+ * Side effects: runs BLE.poll(), which may call onAckWritten.
+ */
 void pollLink() {
   BLE.poll();
 }
 
-/* Input: the hand is connected and subscribed to POSE */
+/*
+ * State machine input (linkUp): the hand is connected and subscribed to POSE.
+ * Inputs: none.
+ * Outputs: returns true if the link is up.
+ * Side effects: none.
+ */
 bool isLinkUp() {
   return BLE.connected() && poseCharacteristic.subscribed();
 }
 
-/* Input (ackFlag): an ACK arrived since the last call */
+/*
+ * State machine input (ackFlag): whether an ACK arrived since the last call.
+ * Inputs: none.
+ * Outputs: returns true if an ACK arrived.
+ * Side effects: clears ackReceived.
+ */
 bool takeAck() {
   bool a = ackReceived;
   ackReceived = false;
@@ -61,12 +87,22 @@ bool takeAck() {
 }
 
 #ifndef TESTING
-/* Output: advertise so the hand can find and connect to the glove */
+/*
+ * State machine output: advertises so the hand can find and connect to the glove.
+ * Inputs: none.
+ * Outputs: none.
+ * Side effects: starts BLE advertising.
+ */
 void startAdvertising() {
   BLE.advertise();
 }
 
-/* Output: drop the connection to the hand (if connected) and stop advertising */
+/*
+ * State machine output: drops the connection to the hand (if connected) and stops advertising.
+ * Inputs: none.
+ * Outputs: none.
+ * Side effects: disconnects from the hand and stops advertising.
+ */
 void disconnect() {
   if (BLE.connected()) {
     BLE.disconnect();
@@ -74,7 +110,13 @@ void disconnect() {
   BLE.stopAdvertise();
 }
 
-/* Output: send one pose packet {seq, bend[0..4], crc} to the hand (BLE notification) */
+/*
+ * State machine output: sends one pose packet {seq, bend[0..4], crc} to the hand as a BLE
+ * notification.
+ * Inputs: seq (sequence number), bend (the five finger bends, 0 to FINGER_MAX).
+ * Outputs: none.
+ * Side effects: encodes the packet and writes the POSE characteristic.
+ */
 void sendPacket(uint16_t seq, const uint16_t bend[]) {
   pose_msg msg;
   msg.seq = seq;

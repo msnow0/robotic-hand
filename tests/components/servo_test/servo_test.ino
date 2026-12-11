@@ -46,6 +46,12 @@ static const char* NAMES[NUM_FINGERS] = {"thumb", "index", "middle", "ring", "pi
 static const uint16_t PAUSE_MS = 800;
 static const uint16_t GLIDE_MS = 10;  // ms per degree when gliding
 
+/*
+ * Moves finger i to angle a (clamped to 0..180), giving the servo its signal on the first move.
+ * Inputs: i (finger), a (angle in degrees).
+ * Outputs: none.
+ * Side effects: attaches the servo if needed, writes the angle and saves it.
+ */
 static void moveTo(uint8_t i, int a) {
   if (a < 0) a = 0;
   if (a > 180) a = 180;
@@ -57,7 +63,12 @@ static void moveTo(uint8_t i, int a) {
   servos[i].write(angle[i]);
 }
 
-/* Stops the selected servo's signal so it holds no position */
+/*
+ * Stops the selected servo's signal so it holds no position.
+ * Inputs: i (finger).
+ * Outputs: none.
+ * Side effects: detaches the servo.
+ */
 static void release(uint8_t i) {
   if (attached[i]) {
     servos[i].detach();
@@ -66,8 +77,11 @@ static void release(uint8_t i) {
 }
 
 /*
- * Moves the chosen fingers to target 1 degree at a time, all together, so a big
- * change is a smooth ~100 deg/s motion instead of a jump. which[i] picks finger i.
+ * Moves the chosen fingers to their targets 1 degree at a time, all together, so a big change
+ * is a smooth ~100 deg/s motion instead of a jump.
+ * Inputs: target (angle per finger, or -1 to leave a finger alone).
+ * Outputs: none.
+ * Side effects: moves the servos (blocking until done).
  */
 static void glideTargets(const int target[]) {
   bool moving = true;
@@ -83,18 +97,34 @@ static void glideTargets(const int target[]) {
   }
 }
 
+/*
+ * Limits an angle to the servo range 0..180.
+ * Inputs: a (angle).
+ * Outputs: returns the clamped angle.
+ * Side effects: none.
+ */
 static int clampDeg(int a) {
   return a < 0 ? 0 : (a > 180 ? 180 : a);
 }
 
-/* Glides the fingers in which[] to target */
+/*
+ * Glides the fingers in which[] to target.
+ * Inputs: which (fingers to move), target (angle).
+ * Outputs: none.
+ * Side effects: moves the servos.
+ */
 static void glide(const bool which[], int target) {
   int t[NUM_FINGERS];
   for (uint8_t i = 0; i < NUM_FINGERS; i++) t[i] = which[i] ? clampDeg(target) : -1;
   glideTargets(t);
 }
 
-/* Glides group a to angle ta and group b to angle tb, together */
+/*
+ * Glides group a to angle ta and group b to angle tb, together.
+ * Inputs: a, ta (first group and its angle), b, tb (second group and its angle).
+ * Outputs: none.
+ * Side effects: moves the servos.
+ */
 static void glideBoth(const bool a[], int ta, const bool b[], int tb) {
   int t[NUM_FINGERS];
   for (uint8_t i = 0; i < NUM_FINGERS; i++) t[i] = a[i] ? clampDeg(ta) : (b[i] ? clampDeg(tb) : -1);
@@ -103,7 +133,9 @@ static void glideBoth(const bool a[], int ta, const bool b[], int tb) {
 
 /*
  * Reads the number typed right after = or * (waits up to 2 s for it).
- * Returns -1 if no digits came, so a bare = or * never moves anything.
+ * Inputs: none (reads Serial).
+ * Outputs: returns the number, or -1 if no digits came, so a bare = or * never moves anything.
+ * Side effects: consumes the typed characters.
  */
 static int readNumber() {
   int value = -1;
@@ -124,13 +156,24 @@ static int readNumber() {
   return value;
 }
 
-/* +1 if a larger angle loosens finger i, -1 if it curls it */
+/*
+ * Gives the direction that loosens finger i: +1 if a larger angle loosens it, -1 if it curls
+ * it.
+ * Inputs: i (finger).
+ * Outputs: returns +1 or -1.
+ * Side effects: none.
+ */
 static int laxDir(uint8_t i) {
   return LAX_DEG[i] >= 90 ? 1 : -1;
 }
 
-/* Prints each finger's angle as a finger value: 0 at its config open angle,
- * FINGER_MAX at its config closed angle (the inverse of the hand's fingerToAngle) */
+/*
+ * Prints each finger's angle as a finger value: 0 at its config open angle, FINGER_MAX at its
+ * config closed angle (the inverse of the hand's fingerToAngle).
+ * Inputs: none.
+ * Outputs: none.
+ * Side effects: prints to Serial.
+ */
 static void printFingerValues() {
   Serial.print("finger values (thumb..pinky): {");
   for (uint8_t i = 0; i < NUM_FINGERS; i++) {
@@ -144,17 +187,32 @@ static void printFingerValues() {
   }
 }
 
-/* Moves finger i by delta degrees in its own lax direction (negative = curl) */
+/*
+ * Moves finger i by delta degrees in its own lax direction (negative = curl).
+ * Inputs: i (finger), delta (degrees).
+ * Outputs: none.
+ * Side effects: moves the servo.
+ */
 static void nudge(uint8_t i, int delta) {
   moveTo(i, angle[i] + delta * laxDir(i));
 }
 
-/* Moves every finger by delta degrees (positive = more lax) */
+/*
+ * Moves every finger by delta degrees (positive = more lax).
+ * Inputs: delta (degrees).
+ * Outputs: none.
+ * Side effects: moves the servos.
+ */
 static void nudgeAll(int delta) {
   for (uint8_t i = 0; i < NUM_FINGERS; i++) nudge(i, delta);
 }
 
-/* Moves every finger to its LAX_DEG, one at a time so the supply isn't hit all at once */
+/*
+ * Moves every finger to its LAX_DEG, one at a time so the supply isn't hit all at once.
+ * Inputs: none.
+ * Outputs: none.
+ * Side effects: moves the servos.
+ */
 static void allLax() {
   for (uint8_t i = 0; i < NUM_FINGERS; i++) {
     moveTo(i, LAX_DEG[i]);
@@ -162,6 +220,12 @@ static void allLax() {
   }
 }
 
+/*
+ * Prints every finger's current angle, marking the selected finger and any released servo.
+ * Inputs: none.
+ * Outputs: none.
+ * Side effects: prints to Serial.
+ */
 static void printAngles() {
   for (uint8_t i = 0; i < NUM_FINGERS; i++) {
     Serial.print(i == selected ? "*" : " ");
@@ -173,6 +237,12 @@ static void printAngles() {
   }
 }
 
+/*
+ * Moves finger i to its config closed angle and back to open.
+ * Inputs: i (finger).
+ * Outputs: none.
+ * Side effects: moves the servo (blocking).
+ */
 static void sweep(uint8_t i) {
   moveTo(i, SERVO_CLOSED_DEG[i]);
   delay(PAUSE_MS);
@@ -180,6 +250,12 @@ static void sweep(uint8_t i) {
   delay(PAUSE_MS);
 }
 
+/*
+ * Moves all five fingers to their config closed angles together, then back to open.
+ * Inputs: none.
+ * Outputs: none.
+ * Side effects: moves the servos (blocking).
+ */
 static void sweepAll() {
   for (uint8_t i = 0; i < NUM_FINGERS; i++) moveTo(i, SERVO_CLOSED_DEG[i]);
   delay(PAUSE_MS);
@@ -187,8 +263,13 @@ static void sweepAll() {
   delay(PAUSE_MS);
 }
 
-// Full test. The board can't see the servo's real position, so the tester
-// watches each step and answers y/n; the report lists PASS/FAIL per step.
+/*
+ * Full test step: the board can't see a servo's real position, so the tester watches and
+ * answers y/n.
+ * Inputs: question (what to ask).
+ * Outputs: returns true for y, false for n.
+ * Side effects: prints the question and waits for an answer on Serial.
+ */
 static bool askPass(const char* question) {
   Serial.print(question);
   Serial.println(" (y/n)");
@@ -201,6 +282,13 @@ static bool askPass(const char* question) {
   }
 }
 
+/*
+ * Runs the full test: sweeps each finger alone, then all five together three times, asks the
+ * tester about each step and prints a PASS/FAIL report.
+ * Inputs: none.
+ * Outputs: none.
+ * Side effects: moves the servos and prints to Serial.
+ */
 static void runFullTest() {
   bool pass[NUM_FINGERS + 2];
   for (uint8_t i = 0; i < NUM_FINGERS; i++) {
@@ -223,6 +311,12 @@ static void runFullTest() {
   Serial.print("  supply voltage: "); Serial.println(pass[NUM_FINGERS + 1] ? "PASS" : "FAIL");
 }
 
+/*
+ * Prints the list of commands.
+ * Inputs: none.
+ * Outputs: none.
+ * Side effects: prints to Serial.
+ */
 static void printHelp() {
   Serial.println("\nServo test");
   Serial.println("  1-5 select finger   + / - 5 deg lax / curl   > / < 1 deg lax / curl   x release");
@@ -232,6 +326,13 @@ static void printHelp() {
   Serial.println("  s sweep selected   a sweep all   r full test   p print   h help\n");
 }
 
+/*
+ * Starts Serial and assumes every finger is lax; no servo is attached, so nothing moves at
+ * power-on.
+ * Inputs: none.
+ * Outputs: none.
+ * Side effects: starts Serial at 115200 baud and prints the help and angles.
+ */
 void setup() {
   Serial.begin(115200);
   unsigned long start = millis();
@@ -244,6 +345,12 @@ void setup() {
   printAngles();
 }
 
+/*
+ * Runs one typed command (see the list at the top of this file).
+ * Inputs: none (reads Serial).
+ * Outputs: none.
+ * Side effects: may move the servos and prints to Serial.
+ */
 void loop() {
   if (!Serial.available()) return;
   char c = Serial.read();

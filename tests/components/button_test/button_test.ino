@@ -8,11 +8,23 @@
 const int BUTTON_PIN = 2;
 volatile unsigned long isrCount = 0;
 
-/* ISR for the button: counts falling edges */
+/*
+ * ISR for the button: counts falling edges (presses).
+ * Inputs: none.
+ * Outputs: none.
+ * Side effects: increments isrCount.
+ */
 void buttonISR() {
   isrCount++;
 }
 
+/*
+ * Sets up the button pin with its pull-up and the interrupt, then prints instructions.
+ * Inputs: none.
+ * Outputs: none.
+ * Side effects: starts Serial at 115200 baud, sets the pin mode, attaches buttonISR and prints
+ *   to Serial.
+ */
 void setup() {
   Serial.begin(115200);
   while (!Serial);
@@ -22,6 +34,12 @@ void setup() {
   Serial.println("Expect 'pin LOW (pressed)', then 'pin HIGH (released)', and the interrupt count to go up.");
 }
 
+/*
+ * Prints the pin level whenever it changes, and the interrupt count whenever it goes up.
+ * Inputs: none (reads the button pin and isrCount).
+ * Outputs: none.
+ * Side effects: prints to Serial.
+ */
 void loop() {
   static int lastLevel = -1;
   static unsigned long lastCount = 0;
