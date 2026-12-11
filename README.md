@@ -97,7 +97,6 @@ Only a fallback for a demo room where Bluetooth doesn't work; Bluetooth is the d
 - [x] Bluetooth link between the boards
 - [x] Servo unit tests and per-finger angle tuning
 - [x] Flex sensor unit tests
-- [x] One finger working end to end (milestone)
 - [x] All five fingers with calibration
 - [x] Failsafe test (link drop and recovery)
 - [x] Watchdog reset test
