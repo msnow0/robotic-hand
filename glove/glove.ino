@@ -1,5 +1,5 @@
 // glove/glove.ino
-// Glove board (Bluetooth peripheral). State machine: final report, Section 5.1.
+// Glove board (Bluetooth peripheral, or serial cable with WIRED_LINK). State machine: final report, Section 5.1.
 // - GPT3 interrupt every 20 ms sets tickFlag; loop() then reads the flex sensors.
 // - Button interrupt sets btnFlag (calibration press / wake).
 // - loop() pets the watchdog, gathers inputs and calls updateSM once per pass (time-triggered).

@@ -77,7 +77,7 @@ void setLed(led_mode mode);
 void initPeripherals();
 void printCalibrationStep(full_state before, full_state after, const uint16_t flex[]);
 
-/* Bluetooth link to the hand (glove_ble.ino) */
+/* Link to the hand: Bluetooth (glove_ble.ino) or, with WIRED_LINK, serial cable (glove_wired.ino) */
 void initLink();
 void pollLink();
 bool isLinkUp();

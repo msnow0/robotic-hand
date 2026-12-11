@@ -74,6 +74,13 @@ robotic-hand/
 6. Power order: plug the servo supply in last and unplug it first, so the servos only get power once the hand program is running.
 7. Both boards print each state change and, once a second, their link status (packets sent or received, ACKs, servo angles).
 
+## Backup: wired link (if Bluetooth fails)
+Only a fallback for a demo room where Bluetooth doesn't work; Bluetooth is the design and the default. The boards can talk over a 3-wire serial cable instead; everything else (messages, CRC, ACKs, failsafe, calibration) stays the same.
+1. Wire glove **D1 → hand D0** and hand **D1 → glove D0** (jumper wires, up to about 1 m), plus glove **GND → hand GND** unless both boards are plugged into the same computer.
+2. In `shared/src/config.h`, uncomment `#define WIRED_LINK`.
+3. Re-upload `glove/glove.ino` and `hand/hand.ino`. The hand prints `Connected to glove (wired)` once the glove is calibrated.
+4. To go back to Bluetooth, comment the line out again and re-upload both.
+
 ## Testing
 **State machine unit tests:** uncomment `#define TESTING` at the top of `glove/glove.h` (or `hand/hand.h`), upload, and read PASS/FAIL in the Serial Monitor at 115200. Every transition and non-transition has a test.
 
@@ -97,4 +104,4 @@ robotic-hand/
 - [x] Idle mode (implemented; full 10-minute test not yet run)
 
 ## Credits and license
-The robot hand is the [InMoov](https://inmoov.fr/) hand by Gaël Langevin (CC BY-NC); this repository contains only our code, which is under the MIT License (see `LICENSE`).
+The robot hand is the [InMoov](https://inmoov.fr/) hand by Gaël Langevin (CC BY-NC); this repository contains only our code, which is under the MIT License (see `LICENSE`). Parts of the code and documentation were written with help from Claude, Anthropic's AI assistant.

@@ -1,6 +1,9 @@
 // glove/glove_ble.ino
 // Bluetooth peripheral for the glove.
 // Advertises one service: POSE (notify, glove -> hand) and ACK (write, hand -> glove).
+// Not compiled with WIRED_LINK (glove_wired.ino replaces it).
+
+#ifndef WIRED_LINK
 
 BLEService handService(UUID_SERVICE_HAND);
 BLECharacteristic poseCharacteristic(UUID_CHARACTERISTIC_POSE, BLERead | BLENotify, POSE_MSG_SIZE, true);
@@ -85,3 +88,5 @@ void sendPacket(uint16_t seq, const uint16_t bend[]) {
   poseCharacteristic.writeValue(buf, POSE_MSG_SIZE);
 }
 #endif
+
+#endif // WIRED_LINK

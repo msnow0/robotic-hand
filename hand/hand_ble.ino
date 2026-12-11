@@ -4,6 +4,10 @@
 // POSE, and starts over whenever the link drops. Every BLE call is bounded by
 // BLE.setTimeout, and the watchdog is never pet in here (only once per loop).
 
+// Not compiled with WIRED_LINK (hand_wired.ino replaces it).
+
+#ifndef WIRED_LINK
+
 static bool linkEnabled = false;
 static bool scanning = false;
 static bool connected = false;
@@ -117,3 +121,5 @@ void sendAck(uint16_t seq) {
   ackCharacteristic.writeValue(buf, ACK_MSG_SIZE, false);
 }
 #endif
+
+#endif // WIRED_LINK

@@ -1,5 +1,5 @@
 // hand/hand.ino
-// Hand board (Bluetooth central). State machine: final report, Section 5.2.
+// Hand board (Bluetooth central, or serial cable with WIRED_LINK). State machine: final report, Section 5.2.
 // - loop() pets the watchdog, keeps the Bluetooth link up, decodes the newest
 //   packet and calls updateSM once per pass (time-triggered).
 // - Servos are driven with the Servo library (50 Hz PWM, 544-2400 us pulses).

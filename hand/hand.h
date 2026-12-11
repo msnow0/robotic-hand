@@ -64,7 +64,7 @@ void detachServos();
 void sendAck(uint16_t seq);
 void setLed(led_mode mode);
 
-/* Bluetooth link to the glove (hand_ble.ino) */
+/* Link to the glove: Bluetooth (hand_ble.ino) or, with WIRED_LINK, serial cable (hand_wired.ino) */
 void initLink();
 void serviceLink();
 bool isLinkUp();

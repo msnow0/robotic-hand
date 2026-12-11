@@ -16,6 +16,17 @@ const unsigned long ACK_TIMEOUT_MS = 500;     // glove: no ACK for this long -> 
 const unsigned long FAILSAFE_MS = 200;        // hand: no valid message for this long -> FAILSAFE
 const unsigned long IDLE_MS = 5UL * 60UL * 1000UL;  // 5 min without finger movement (glove) / packets (hand) -> SLEEP
 
+/* Backup link, only for a demo where Bluetooth is unavailable; Bluetooth is the design.
+ * Uncomment WIRED_LINK (this one line covers both boards, then re-upload both)
+ * to use a 3-wire serial cable instead of Bluetooth:
+ * glove D1 (TX) -> hand D0 (RX), hand D1 (TX) -> glove D0 (RX), glove GND -> hand GND.
+ * Each message is sent as WIRED_SYNC1, WIRED_SYNC2, then the same bytes as over Bluetooth. */
+// #define WIRED_LINK
+const unsigned long WIRED_BAUD = 115200;
+const uint8_t WIRED_SYNC1 = 0xA5;
+const uint8_t WIRED_SYNC2 = 0x5A;
+const unsigned long WIRED_LINK_TIMEOUT_MS = 500;  // hand: no message for this long -> link down
+
 /* Bluetooth service and characteristic UUIDs */
 #define BLE_GLOVE_NAME "RobotHandGlove"
 #define UUID_SERVICE_HAND "6b1e0001-3c5a-4f9e-9a52-7d1c2f0e8a10"
